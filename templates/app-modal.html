@@ -1,0 +1,15 @@
+<template id="tpl-modal">
+    <div v-if="tampil" class="modal-overlay">
+        <div class="modal-box">
+            <h3>Konfirmasi Hapus</h3>
+            <p v-if="itemDipilih">
+                Yakin ingin menghapus
+                <strong>{{ itemDipilih.judul }}</strong>?
+            </p>
+            <div class="modal-actions">
+                <button @click="konfirmasi" class="btn-hapus">Ya, Hapus</button>
+                <button @click="tutup" class="btn-batal">Batal</button>
+            </div>
+        </div>
+    </div>
+</template>

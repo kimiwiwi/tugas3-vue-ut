@@ -1,0 +1,143 @@
+<template id="tpl-tracking">
+        <div class="tracking-container">
+
+            <!-- PENCARIAN -->
+            <div class="search-box">
+                <h3>Tracking Delivery Order</h3>
+                <input v-model="keyword" @keyup="handleKeyword"
+                    placeholder="Cari berdasarkan No. DO atau NIM (Enter untuk cari, Esc untuk reset)">
+                <button @click="cari" class="btn-cari">Cari</button>
+                <button @click="resetCari" class="btn-reset">Reset</button>
+                <button @click="bukaTambah" class="btn-tambah">Tambah DO</button>
+            </div>
+
+            <!-- Pesan tidak ditemukan -->
+            <p v-if="pesanCari" class="pesan-kosong">{{ pesanCari}}</p>
+
+            <!-- TABLE TRACKING -->
+            <table class="tracking-table">
+                <thead>
+                    <tr>
+                        <th>No. DO</th>
+                        <th>NIM</th>
+                        <th>Nama</th>
+                        <th>Ekspedisi</th>
+                        <th>Paket</th>
+                        <th>Tanggal Kirim</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Tampilkan hasil cari jika ada, jika tidak tampilkan semua -->
+                    <tr v-for="item in (hasilCari !== null ? hasilCari : trackingLokal)" :key="item.noDO">
+                        <td>{{ item.noDO }}</td>
+                        <td>{{ item.nim }}</td>
+                        <td>{{ item.nama }}</td>
+                        <td>{{ item.ekspedisi }}</td>
+                        <td>{{ item.paket }}</td>
+                        <td>{{ item.tanggalKirim | formatTanggal}}</td>
+                        <td> {{ item.total | rupiah }}</td>
+                        <td>
+                            <!-- Status -->
+                            <span v-if="item.status === 'Terkirim'" style="color:green;">{{ item.status }}</span>
+                            <span v-else-if="item.status === 'Dalam Perjalanan'" style="color:orange;">{{ item.status
+                                }}</span>
+                            <span v-else style="color:grey;">{{ item.status }}</span>
+                        </td>
+                        <td>
+                            <button @click="bukaProgress(item)" class="btn-edit">Progress</button>
+                        </td>
+                    </tr>
+
+                    <!-- Jika tidak ada data -->
+                    <tr v-if="(hasilCari !== null ? hasilCari : trackingLokal).length === 0">
+                        <td colspan="9" style="text-align: center;">Tidak ada data</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- DETAIL PERJALANA -->
+            <div v-if="progressTarget" class="perjalanan-box">
+                <h4>Riwayat Perjalanan: {{ progressTarget.noDO }}</h4>
+                <ul>
+                    <li v-for="(p,idx) in progressTarget.perjalanan" :key="idx">
+                        <strong>{{ p.waktu }}</strong> - {{ p.keterangan }}
+                    </li>
+                </ul>
+            </div>
+
+            <!-- FORM TAMBAH PROGRESS -->
+            <div v-if="progressTampil" class="form-overlay">
+                <div class="form-box">
+                    <h3>Tambah Progress Perjalanan</h3>
+                    <label>keterangan</label>
+                    <input v-model="progressData.keterangan" @keyup.enter="simpanProgress"
+                        placeholder="Contoh: Paket tiba di gudang Surabaya ">
+                    <div class="form-actions">
+                        <button @click="simpanProgress" class="btn-simpan">Simpan</button>
+                        <button @click="tutupProgress" class="btn-batal">Batal</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FORM TAMBAH DO BARU -->
+            <div v-if="formTampil" class="form-overlay">
+                <div class="form-box">
+                    <h3>Tambah Delivery Order Baru</h3>
+
+                    <label>No. DO (otomatis)</label>
+                    <input :value="formData.noDO" disabled>
+
+                    <label>NIM</label>
+                    <input v-model="formData.nim" @keyup.enter="simpan" placeholder="NIM Mahasiswa">
+                    <span class="error" v-if="errors.nim">{{ errors.nim }}</span>
+
+                    <label>Nama</label>
+                    <input v-model="formData.nama" @keyup.enter="simpan" placeholder="Nama Mahasiswa">
+                    <span class="error" v-if="errors.nama">{{ errors.nama }}</span>
+
+                    <label>Ekspedisi</label>
+                    <select v-model="formData.ekspedisi" @keyup.enter="simpan">
+                        <option value="">-- Pilih Ekspedisi --</option>
+                        <option v-for="e in $root.pengirimanList" :key="e.kode" :value="e.nama">
+                            {{ e.nama }}
+                        </option>
+                    </select>
+                    <span class="error" v-if="errors.ekspedisi">{{ errors.ekspedisi }}</span>
+
+                    <label>Paket Bahan Ajar</label>
+                    <select v-model="formData.paket" @keyup.enter="simpan">
+                        <option value="">-- Pilih Paket --</option>
+                        <option v-for="p in $root.paket" :key="p.kode" :value="p.kode">
+                            {{ p.kode }} - {{ p.nama }}
+                        </option>
+                    </select>
+                    <span class="error" v-if="errors.paket">{{ errors.paket }}</span>
+
+                    <!-- Detail isi paket -->
+                    <div v-if="detailPaket" class="detail-paket">
+                        <p><strong>Isi Paket:</strong></p>
+                        <ul>
+                            <li v-for="isi in isiBahanAjar" :key="isi">{{ isi }}</li>
+                        </ul>
+                        <p><strong>Harga:</strong> {{ detailPaket.harga | rupiah }}</p>
+                    </div>
+
+                    <label>Tanggal Kirim</label>
+                    <input type="date" v-model="formData.tanggalKirim" @keyup.enter="simpan">
+                    <span class="error" v-if="errors.tanggalKirim">{{ errors.tanggalKirim }}</span>
+
+                    <label>Total Harga (otomatis)</label>
+                    <input :value="formData.total | rupiah" disabled>
+
+                    <div class="form-actions">
+                        <button @click="simpan" class="btn-simpan">Simpan</button>
+                        <button @click="tutupForm" class="btn-batal">Batal</button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </template>
